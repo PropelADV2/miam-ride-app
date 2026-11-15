@@ -64,6 +64,9 @@ details.hw{margin-top:10px}details.hw summary{cursor:pointer;font-weight:700}
   <label for="nName">Nom</label><input id="nName" placeholder="Aux Plaisirs Gourmands">
   <label for="nAddr">Adresse</label><div class="rel"><input id="nAddr" placeholder="Commence à taper : 7 rue Raymond Berrurier…" autocomplete="off"><ul class="sug" id="nSug" hidden></ul></div>
   <p class="mut" id="nGeo">Tape l'adresse puis choisis-la dans la liste pour placer la boulangerie sur la carte.</p>
+  <div class="row"><div><label for="nMail">E-mail du boulanger <span class="mut">(facultatif)</span></label><input id="nMail" type="email" placeholder="contact@boulangerie.fr" autocomplete="off"></div>
+  <div><label for="nTel">Mobile <span class="mut">(facultatif)</span></label><input id="nTel" type="tel" placeholder="06 12 34 56 78" autocomplete="off"></div></div>
+  <p class="mut" style="margin:4px 0 0">Ils servent à lui envoyer son code par e-mail et SMS (envoi pas encore activé : en attendant, donne-lui le code toi-même).</p>
   <div class="row"><div><label for="nPerkS">Avantage</label><select id="nPerkS"></select></div><div><label for="nN">Passages</label><input id="nN" type="number" min="3" max="20" value="10"></div></div>
   <input id="nPerk" hidden maxlength="60" placeholder="Avantage libre" style="margin-top:8px">
   <label for="nRwS">Récompense</label><select id="nRwS"></select><input id="nRw" hidden maxlength="60" placeholder="Récompense libre" style="margin-top:8px">
@@ -116,6 +119,7 @@ let KEYV='',GEO=null;
 function listHtml(rows){return rows.map(p=>`<div class="box" data-id="${p.id}"><h2>${p.name}${p.test?'<span class="pill t">test</span>':''}${p.active?'':'<span class="pill off">désactivée</span>'}</h2><p class="mut">${p.addr||''} · id : ${p.id}</p>
  <p style="margin:6px 0">🎁 ${p.perk||'—'}<br>Fidélité : ${p.loy_n} passages, puis ${p.loy_reward||'—'}</p>
  <button class="sec" data-a="tog">${p.active?'Désactiver':'Réactiver'}</button> <button class="sec" data-a="test">${p.test?'Retirer « offre de test »':'Marquer « offre de test »'}</button> <button class="sec" data-a="code">Nouveau code</button><div class="code" hidden></div>
+ <details class="hw"><summary>Contact du boulanger</summary><label>E-mail</label><input type="email" data-mail value="${p.contact_email||''}" placeholder="contact@boulangerie.fr"><label>Mobile</label><input type="tel" data-tel value="${p.contact_phone||''}" placeholder="06 12 34 56 78"><button class="sec" data-a="ct" type="button">Enregistrer le contact</button><p class="mut" data-cm></p></details>
  <details class="hw"><summary>Horaires</summary><div data-hw></div><button class="sec" data-a="hrs" type="button">Enregistrer les horaires</button><p class="mut" data-hm></p></details></div>`).join('')||'<p class="mut">Aucun partenaire pour l\'instant.</p>'}
 async function aRefresh(){const rows=await rpc('partner_admin_list',{p_key:KEYV});$('aList').innerHTML=listHtml(rows);$('aNew').hidden=false;
  $('aList').querySelectorAll('[data-id]').forEach(box=>hoursWidget(box.querySelector('[data-hw]'),(rows.find(x=>x.id===box.dataset.id)||{}).hours));
@@ -123,9 +127,23 @@ async function aRefresh(){const rows=await rpc('partner_admin_list',{p_key:KEYV}
   if(b.dataset.a==='tog')await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{active:!p.active}});
   else if(b.dataset.a==='test')await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{test:!p.test}});
   else if(b.dataset.a==='hrs'){const h=hoursValue(box.querySelector('[data-hw]'));if(h.err)return msg2(box.querySelector('[data-hm]'),h.err,false);await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{hours:h.v}});msg2(box.querySelector('[data-hm]'),'Horaires enregistrés.',true);return}
-  else{const c=await rpc('partner_reset_code',{p_key:KEYV,p_id:id});const d=box.querySelector('.code');d.hidden=false;d.textContent=c;return}
+  else if(b.dataset.a==='ct'){const ph=normPhone(box.querySelector('[data-tel]').value),em=box.querySelector('[data-mail]').value.trim(),m=box.querySelector('[data-cm]');
+   if(ph.err)return msg2(m,ph.err,false);if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return msg2(m,'Adresse e-mail invalide.',false);
+   await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{contact_email:em,contact_phone:ph.v}});msg2(m,'Contact enregistré.',true);return}
+  else{const c=await rpc('partner_reset_code',{p_key:KEYV,p_id:id});const d=box.querySelector('.code');d.hidden=false;d.innerHTML=c+'<div class="mut" style="font:13px system-ui;letter-spacing:0">'+(p.contact_email||p.contact_phone?'Envoi par e-mail et SMS…':'Pas de contact enregistré : donne-lui ce code toi-même.')+'</div>';
+   if(p.contact_email||p.contact_phone){const r=await sendCode(id,c);d.lastChild.textContent=r}return}
   aRefresh()}catch(e){msg('aMsg',e.message,false)}})}
 $('aLoad').onclick=async()=>{KEYV=$('aKey').value;msg('aMsg','Chargement…');try{await aRefresh();msg('aMsg','')}catch(e){msg('aMsg',e.message,false)}};
+function normPhone(v){v=(v||'').trim();if(!v)return{v:''};let x=v.replace(/[\s.\-()]/g,'');if(x.startsWith('00'))x='+'+x.slice(2);if(x.startsWith('0'))x='+33'+x.slice(1);return /^\+\d{9,15}$/.test(x)?{v:x}:{err:'Numéro de mobile invalide (ex. 06 12 34 56 78).'}}
+async function sendCode(id,code){
+ try{const r=await fetch(URL_+'/functions/v1/envoyer-code',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify({key:KEYV,id,code})});
+  if(r.status===404)return 'Envoi automatique pas encore installé : donne-lui le code toi-même.';
+  const j=await r.json().catch(()=>({}));
+  if(j.disabled)return 'Envoi par e-mail et SMS pas encore activé : donne-lui le code toi-même.';
+  const part=(n,o)=>o?(o.sent?n+' envoyé':n+' non envoyé ('+o.reason+')'):'';
+  const t=[part('E-mail',j.email),part('SMS',j.sms)].filter(Boolean).join(' · ');
+  return j.ok?'Code envoyé. '+t:(t||j.message||'Envoi impossible')+'. Donne-lui le code toi-même.'}
+ catch(e){return 'Envoi impossible ('+e.message+') : donne-lui le code toi-même.'}}
 const DAYS=[['Mo','Lundi'],['Tu','Mardi'],['We','Mercredi'],['Th','Jeudi'],['Fr','Vendredi'],['Sa','Samedi'],['Su','Dimanche']];
 const msg2=(e,t,ok)=>{e.textContent=t;e.className=(ok===true?'ok':ok===false?'ko':'mut')};
 function parseOsm(str){const out={},order=DAYS.map(d=>d[0]);
@@ -156,7 +174,8 @@ $('nAddr').oninput=()=>{GEO=null;msg('nGeo','Choisis l\'adresse dans la liste po
 document.addEventListener('click',e=>{if(!e.target.closest('.rel'))$('nSug').hidden=true});
 $('nAdd').onclick=async()=>{const name=$('nName').value.trim();if(!name)return msg('nMsg','Entre le nom.',false);if(!GEO)return msg('nMsg','Choisis d\'abord l\'adresse dans la liste qui s\'affiche quand tu tapes.',false);
  const H=hoursValue($('nHW'));if(H.err)return msg('nMsg',H.err,false);
+ const ph=normPhone($('nTel').value),mail=$('nMail').value.trim();if(ph.err)return msg('nMsg',ph.err,false);if(mail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))return msg('nMsg','Adresse e-mail invalide.',false);
  msg('nMsg','Ajout…');try{const code=await rpc('partner_add',{p_key:KEYV,p_id:slug(name),p_name:name,p_addr:$('nAddr').value.trim(),p_lat:GEO.lat,p_lng:GEO.lng,p_hours:H.v,
-  p_perk:val($('nPerkS'),$('nPerk')),p_loy_n:+$('nN').value||10,p_loy_reward:lc(val($('nRwS'),$('nRw'))),p_cats:[],p_test:$('nTest').checked});
-  $('nMsg').className='';$('nMsg').innerHTML=`<span class="ok">Ajoutée.</span> Code du boulanger (à lui donner, il ne sera plus affiché) :<div class="code">${code}</div>Identifiant : <b>${slug(name)}</b>`;aRefresh()}catch(e){msg('nMsg',e.message,false)}};
+  p_perk:val($('nPerkS'),$('nPerk')),p_loy_n:+$('nN').value||10,p_loy_reward:lc(val($('nRwS'),$('nRw'))),p_cats:[],p_test:$('nTest').checked,p_email:mail,p_phone:ph.v});
+  $('nMsg').className='';$('nMsg').innerHTML=`<span class="ok">Ajoutée.</span> Code du boulanger (à lui donner, il ne sera plus affiché) :<div class="code">${code}</div>Identifiant : <b>${slug(name)}</b><p class="mut" id="nSend">${mail||ph.v?'Envoi par e-mail et SMS…':'Pas de contact saisi : donne-lui ce code toi-même.'}</p>`;aRefresh();if(mail||ph.v){const r=await sendCode(slug(name),code);const e=$('nSend');if(e)e.textContent=r}}catch(e){msg('nMsg',e.message,false)}};
 </script></body></html>

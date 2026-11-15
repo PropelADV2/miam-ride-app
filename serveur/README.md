@@ -61,3 +61,16 @@ Une seule source de vérité : la table `partners`. L'appli des cyclistes la lit
 - **Côté appli** : relecture toutes les 5 minutes ; copie locale si la base est injoignable ; liste de secours intégrée (Aux Plaisirs Gourmands) tant que la table n'existe pas.
 - **Sécurité (version test)** : la table est fermée au public ; tout passe par des fonctions qui vérifient le code (boulanger) ou le mot de passe (administrateur). À remplacer par de vrais comptes (Supabase Auth) avant la bêta.
 - **Pas encore relié** : le scan du QR et le décompte des passages (maquette de l'espace boulangerie), la pastille « partenaire » de l'onglet Carte.
+
+## Envoi du code par e-mail et SMS (écrit, pas encore activé)
+`supabase/functions/envoyer-code/index.ts` envoie à un boulanger son identifiant et son code par e-mail et par SMS, via Brevo (un seul service pour les deux).
+La page `partenaires.html` l'appelle après « Ajouter » et « Nouveau code ». Tant qu'elle n'est pas activée, la page le dit et affiche le code pour que tu le donnes toi-même.
+Les coordonnées du boulanger (e-mail, mobile) sont enregistrées dès maintenant dans la table `partners` (colonnes `contact_email`, `contact_phone`, illisibles par le public).
+
+### Pour l'activer plus tard (30 minutes environ)
+1. **Compte Brevo** (brevo.com) : valider une adresse ou un domaine d'expédition (ex. contact@tondomaine.fr), créer une clé API.
+2. **SMS** : acheter des crédits SMS (environ 0,045 € le SMS vers la France, à confirmer sur Brevo) et enregistrer le nom d'expéditeur (11 caractères max, ex. MiamRide).
+3. **Supabase › Edge Functions › Deploy a new function** (via l'éditeur) : nom `envoyer-code`, coller `index.ts`.
+4. **Supabase › Edge Functions › Secrets** : `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `SMS_SENDER`, `PARTNER_PAGE_URL` (adresse en ligne de `partenaires.html`), puis `SEND_ENABLED` = `1`.
+5. **Héberger `partenaires.html`** à une adresse en ligne (le boulanger ne peut pas l'ouvrir depuis ton ordinateur), puis la renseigner dans `PARTNER_PAGE_URL`.
+Pour couper un canal : `SEND_EMAIL` ou `SEND_SMS` à `0`.

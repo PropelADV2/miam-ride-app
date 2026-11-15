@@ -1,6 +1,6 @@
 -- Miam Ride : boulangeries partenaires (avantage + fidélité), gérées depuis la page « partenaires.html »
 -- À coller dans Supabase › SQL Editor › New query › Run (après places.sql et import-places.sql).
--- Rien à modifier dans ce fichier.
+-- Rien à modifier dans ce fichier. Tu peux le relancer sans risque : les partenaires déjà enregistrés sont conservés.
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -20,6 +20,8 @@ create table if not exists public.partners (
   code_hash   text not null,                         -- code du boulanger (jamais lisible)
   updated_at  timestamptz not null default now()
 );
+alter table public.partners add column if not exists contact_email text;   -- pour l'envoi du code au boulanger (jamais lisible par le public)
+alter table public.partners add column if not exists contact_phone text;   -- format international, ex. +33612345678
 alter table public.partners enable row level security;   -- aucune règle : la table est fermée, on passe par la vue et les fonctions
 
 -- Ce que l'appli des cyclistes lit : les partenaires actifs, sans le code.
@@ -39,33 +41,39 @@ language sql immutable set search_path = public, extensions as $$
   select encode(extensions.digest(lower(trim(p_code)), 'sha256'), 'hex') $$;
 revoke all on function public._hash(text) from public, anon, authenticated;
 
+drop function if exists public.partner_admin_list(text);
+drop function if exists public.partner_add(text,text,text,text,double precision,double precision,text,text,int,text,text[],boolean);
+
 -- ADMIN : liste complète (y compris les partenaires désactivés)
 create or replace function public.partner_admin_list(p_key text)
 returns table (id text, name text, addr text, lat double precision, lng double precision, hours text,
-               perk text, loy_n int, loy_reward text, cats text[], active boolean, test boolean, updated_at timestamptz)
+               perk text, loy_n int, loy_reward text, cats text[], active boolean, test boolean, updated_at timestamptz,
+               contact_email text, contact_phone text)
 language plpgsql security definer set search_path = public as $$
 begin
   if not _is_admin(p_key) then raise exception 'cle_refusee'; end if;
-  return query select p.id, p.name, p.addr, p.lat, p.lng, p.hours, p.perk, p.loy_n, p.loy_reward, p.cats, p.active, p.test, p.updated_at
+  return query select p.id, p.name, p.addr, p.lat, p.lng, p.hours, p.perk, p.loy_n, p.loy_reward, p.cats, p.active, p.test, p.updated_at,
+                      p.contact_email, p.contact_phone
                from partners p order by p.name;
 end $$;
 
 -- ADMIN : ajoute un partenaire ; renvoie le code à donner au boulanger (affiché une seule fois)
 create or replace function public.partner_add(p_key text, p_id text, p_name text, p_addr text, p_lat double precision, p_lng double precision,
-                                              p_hours text, p_perk text, p_loy_n int, p_loy_reward text, p_cats text[], p_test boolean)
+                                              p_hours text, p_perk text, p_loy_n int, p_loy_reward text, p_cats text[], p_test boolean,
+                                              p_email text default null, p_phone text default null)
 returns text language plpgsql security definer set search_path = public, extensions as $$
 declare v_code text;
 begin
   if not _is_admin(p_key) then raise exception 'cle_refusee'; end if;
   if exists (select 1 from partners where id = p_id) then raise exception 'existe_deja'; end if;
   v_code := encode(extensions.gen_random_bytes(4), 'hex');
-  insert into partners (id, name, addr, lat, lng, hours, perk, loy_n, loy_reward, cats, test, code_hash)
+  insert into partners (id, name, addr, lat, lng, hours, perk, loy_n, loy_reward, cats, test, code_hash, contact_email, contact_phone)
   values (p_id, p_name, p_addr, p_lat, p_lng, nullif(p_hours, ''), coalesce(p_perk, ''), coalesce(p_loy_n, 10), coalesce(p_loy_reward, ''),
-          coalesce(p_cats, '{}'), coalesce(p_test, false), _hash(v_code));
+          coalesce(p_cats, '{}'), coalesce(p_test, false), _hash(v_code), nullif(trim(p_email), ''), nullif(trim(p_phone), ''));
   return v_code;
 end $$;
 
--- ADMIN : modifie ce qu'il faut (name, addr, lat, lng, hours, perk, loy_n, loy_reward, cats, active, test)
+-- ADMIN : modifie ce qu'il faut (name, addr, lat, lng, hours, perk, loy_n, loy_reward, cats, active, test, contact_email, contact_phone)
 create or replace function public.partner_admin_update(p_key text, p_id text, p_patch jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 begin
@@ -82,6 +90,8 @@ begin
     cats       = case when p_patch ? 'cats' then array(select jsonb_array_elements_text(p_patch->'cats')) else cats end,
     active     = coalesce((p_patch->>'active')::boolean, active),
     test       = coalesce((p_patch->>'test')::boolean, test),
+    contact_email = case when p_patch ? 'contact_email' then nullif(trim(p_patch->>'contact_email'), '') else contact_email end,
+    contact_phone = case when p_patch ? 'contact_phone' then nullif(trim(p_patch->>'contact_phone'), '') else contact_phone end,
     updated_at = now()
   where id = p_id;
   if not found then raise exception 'inconnu'; end if;
@@ -122,7 +132,7 @@ begin
                       cats = coalesce(p_cats, '{}'), updated_at = now() where id = p_id;
 end $$;
 
-grant execute on function public.partner_admin_list(text), public.partner_add(text,text,text,text,double precision,double precision,text,text,int,text,text[],boolean),
+grant execute on function public.partner_admin_list(text), public.partner_add(text,text,text,text,double precision,double precision,text,text,int,text,text[],boolean,text,text),
       public.partner_admin_update(text,text,jsonb), public.partner_reset_code(text,text), public.partner_get(text,text),
       public.partner_set(text,text,text,int,text,text[]) to anon, authenticated;
 notify pgrst, 'reload schema';
