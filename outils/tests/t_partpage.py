@@ -1,6 +1,6 @@
 import json
 from playwright.sync_api import sync_playwright
-DB={'aux':{'id':'aux','name':'Aux Plaisirs Gourmands','addr':'7 rue','perk':'Un croissant offert','loy_n':10,'loy_reward':'un croissant offert','cats':['Flan'],'active':True,'test':True,'code':'abcd1234','lat':1,'lng':1,'hours':None}}
+DB={'aux':{'id':'aux','name':'Aux Plaisirs Gourmands','addr':'7 rue','perk':'Un croissant offert','loy_n':10,'loy_reward':'un croissant offert','cats':['Flan'],'active':True,'test':True,'code':'abcd1234','lat':1,'lng':1,'hours':'Mo,Tu,Fr 06:30-13:30,15:30-20:00; Th 07:00-13:30,15:30-20:00; Sa,Su 07:00-13:30,16:00-19:00'}}
 LOG=[]
 def rpc(route):
     h={'access-control-allow-origin':'*','access-control-allow-headers':'*','content-type':'application/json'}
@@ -19,7 +19,7 @@ def rpc(route):
     if n=='partner_admin_list': return route.fulfill(headers=h,body=json.dumps(list(DB.values())))
     if n=='partner_add':
         if b['p_id'] in DB: return err('existe_deja')
-        DB[b['p_id']]=dict(id=b['p_id'],name=b['p_name'],addr=b['p_addr'],perk=b['p_perk'],loy_n=b['p_loy_n'],loy_reward=b['p_loy_reward'],cats=[],active=True,test=b['p_test'],code='11223344',lat=b['p_lat'],lng=b['p_lng']);return route.fulfill(headers=h,body='"11223344"')
+        DB[b['p_id']]=dict(hours=b['p_hours'],id=b['p_id'],name=b['p_name'],addr=b['p_addr'],perk=b['p_perk'],loy_n=b['p_loy_n'],loy_reward=b['p_loy_reward'],cats=[],active=True,test=b['p_test'],code='11223344',lat=b['p_lat'],lng=b['p_lng']);return route.fulfill(headers=h,body='"11223344"')
     if n=='partner_admin_update': DB[b['p_id']].update(b['p_patch']);return route.fulfill(headers=h,body='null')
     if n=='partner_reset_code': return route.fulfill(headers=h,body='"zzzz9999"')
 with sync_playwright() as p:
@@ -38,7 +38,21 @@ with sync_playwright() as p:
     pg.type('#nAddr','7 rue Raymond Berr',delay=20);pg.wait_for_timeout(600);print('suggestions:',pg.inner_text('#nSug').replace('\n',' | '))
     pg.screenshot(path='/tmp/pp3.png',full_page=True)
     pg.click('#nSug li[data-i="0"]');pg.wait_for_timeout(200);print('addr:',pg.input_value('#nAddr'),'|',pg.inner_text('#nGeo'))
-    pg.click('#nAdd');pg.wait_for_timeout(500);print('added:',pg.inner_text('#nMsg').replace('\n',' '),'| keys',list(DB),DB['boulangerie-test']['lat'])
+    # horaires : widget
+    print('mercredi décoché par défaut:',pg.evaluate("document.querySelector('#nHW [data-d=We]').classList.contains('off')"))
+    pg.click('#nHW [data-cp]')
+    pg.evaluate("(()=>{const d=document.querySelector('#nHW [data-d=We] .hdn input');d.checked=false;d.dispatchEvent(new Event('change'))})()")
+    pg.evaluate("(()=>{const t=document.querySelectorAll('#nHW [data-d=Mo] input[type=time]');const set=(e,v)=>{e.value=v};set(t[0],'06:30');set(t[1],'13:30');set(t[2],'15:30');set(t[3],'20:00')})()")
+    pg.click('#nHW [data-cp]')
+    pg.evaluate("(()=>{const d=document.querySelector('#nHW [data-d=We] .hdn input');d.checked=false;d.dispatchEvent(new Event('change'));const t=document.querySelectorAll('#nHW [data-d=Su] input[type=time]');t[2].value='16:00';t[3].value=''})()")
+    pg.click('#nAdd');pg.wait_for_timeout(300);print('erreur heure manquante:',pg.inner_text('#nMsg'))
+    pg.evaluate("(()=>{const t=document.querySelectorAll('#nHW [data-d=Su] input[type=time]');t[2].value='';t[3].value=''})()")
+    pg.click('#nAdd');pg.wait_for_timeout(500);print('added:',pg.inner_text('#nMsg').replace('\n',' ')[:60],'| hours:',DB['boulangerie-test']['hours'])
+    pg.click('[data-id="aux"] summary');
+    print('aux hours widget:',pg.evaluate("[...document.querySelectorAll('[data-id=aux] .hd')].map(d=>d.dataset.d+':'+(d.classList.contains('off')?'fermé':[...d.querySelectorAll('input[type=time]')].map(t=>t.value).join('/'))).join(' ')"))
+    pg.evaluate("(()=>{const d=document.querySelector('[data-id=aux] [data-d=Mo] .hdn input');d.checked=false;d.dispatchEvent(new Event('change'))})()")
+    pg.click('[data-id="aux"] [data-a="hrs"]');pg.wait_for_timeout(300);print('hrs saved:',DB['aux']['hours'])
+    pg.screenshot(path='/tmp/pp4.png',full_page=True)
     pg.click('[data-id="aux"] [data-a="tog"]');pg.wait_for_timeout(400);print('désactivé:',DB['aux']['active'])
     pg.click('[data-id="aux"] [data-a="code"]');pg.wait_for_timeout(300);print('nouveau code:',pg.inner_text('[data-id="aux"] .code'))
     pg.screenshot(path='/tmp/pp2.png',full_page=True);print('ERRS',errs)

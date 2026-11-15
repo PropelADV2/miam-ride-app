@@ -23,6 +23,11 @@ button.go:disabled{opacity:.5}button.sec{margin-top:10px;padding:10px 14px;borde
 .sug{list-style:none;margin:4px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
 .sug li{padding:10px 12px;cursor:pointer;border-top:1px solid #eee;font-size:15px}.sug li:first-child{border-top:0}.sug li:hover,.sug li.on{background:#fff4ec}.sug small{color:var(--mut)}
 .rel{position:relative}
+.hd{border-top:1px solid #eee;padding:8px 0}.hd:first-child{border-top:0}
+.hd .hdn{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-weight:700}.hd .hdn input{width:auto}
+.hd .hdt{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}.hd .hdt span{display:flex;align-items:center;gap:5px}
+.hd input[type=time]{width:auto;padding:7px 8px}.hd.off .hdt{opacity:.35;pointer-events:none}
+details.hw{margin-top:10px}details.hw summary{cursor:pointer;font-weight:700}
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>Partenaires Miam Ride</h1>
@@ -62,7 +67,7 @@ button.go:disabled{opacity:.5}button.sec{margin-top:10px;padding:10px 14px;borde
   <div class="row"><div><label for="nPerkS">Avantage</label><select id="nPerkS"></select></div><div><label for="nN">Passages</label><input id="nN" type="number" min="3" max="20" value="10"></div></div>
   <input id="nPerk" hidden maxlength="60" placeholder="Avantage libre" style="margin-top:8px">
   <label for="nRwS">Récompense</label><select id="nRwS"></select><input id="nRw" hidden maxlength="60" placeholder="Récompense libre" style="margin-top:8px">
-  <label for="nHours">Horaires (format OpenStreetMap, facultatif)</label><input id="nHours" placeholder="Mo,Tu,Fr 06:30-13:30,15:30-20:00; We off; Sa,Su 07:00-13:30">
+  <label>Horaires d'ouverture <span class="mut">(facultatif)</span></label><div id="nHW"></div>
   <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:500"><input type="checkbox" id="nTest" style="width:auto"> Offre de test (le commerçant n'a pas encore accepté)</label>
   <button class="go" id="nAdd" type="button">Ajouter</button><p id="nMsg"></p>
  </div>
@@ -110,14 +115,36 @@ $('bOut').onclick=()=>{CUR=null;$('bForm').hidden=true;$('bLogin').hidden=false;
 let KEYV='',GEO=null;
 function listHtml(rows){return rows.map(p=>`<div class="box" data-id="${p.id}"><h2>${p.name}${p.test?'<span class="pill t">test</span>':''}${p.active?'':'<span class="pill off">désactivée</span>'}</h2><p class="mut">${p.addr||''} · id : ${p.id}</p>
  <p style="margin:6px 0">🎁 ${p.perk||'—'}<br>Fidélité : ${p.loy_n} passages, puis ${p.loy_reward||'—'}</p>
- <button class="sec" data-a="tog">${p.active?'Désactiver':'Réactiver'}</button> <button class="sec" data-a="test">${p.test?'Retirer « offre de test »':'Marquer « offre de test »'}</button> <button class="sec" data-a="code">Nouveau code</button><div class="code" hidden></div></div>`).join('')||'<p class="mut">Aucun partenaire pour l\'instant.</p>'}
+ <button class="sec" data-a="tog">${p.active?'Désactiver':'Réactiver'}</button> <button class="sec" data-a="test">${p.test?'Retirer « offre de test »':'Marquer « offre de test »'}</button> <button class="sec" data-a="code">Nouveau code</button><div class="code" hidden></div>
+ <details class="hw"><summary>Horaires</summary><div data-hw></div><button class="sec" data-a="hrs" type="button">Enregistrer les horaires</button><p class="mut" data-hm></p></details></div>`).join('')||'<p class="mut">Aucun partenaire pour l\'instant.</p>'}
 async function aRefresh(){const rows=await rpc('partner_admin_list',{p_key:KEYV});$('aList').innerHTML=listHtml(rows);$('aNew').hidden=false;
+ $('aList').querySelectorAll('[data-id]').forEach(box=>hoursWidget(box.querySelector('[data-hw]'),(rows.find(x=>x.id===box.dataset.id)||{}).hours));
  $('aList').querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const box=b.closest('[data-id]'),id=box.dataset.id,p=rows.find(x=>x.id===id);try{
   if(b.dataset.a==='tog')await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{active:!p.active}});
   else if(b.dataset.a==='test')await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{test:!p.test}});
+  else if(b.dataset.a==='hrs'){const h=hoursValue(box.querySelector('[data-hw]'));if(h.err)return msg2(box.querySelector('[data-hm]'),h.err,false);await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{hours:h.v}});msg2(box.querySelector('[data-hm]'),'Horaires enregistrés.',true);return}
   else{const c=await rpc('partner_reset_code',{p_key:KEYV,p_id:id});const d=box.querySelector('.code');d.hidden=false;d.textContent=c;return}
   aRefresh()}catch(e){msg('aMsg',e.message,false)}})}
 $('aLoad').onclick=async()=>{KEYV=$('aKey').value;msg('aMsg','Chargement…');try{await aRefresh();msg('aMsg','')}catch(e){msg('aMsg',e.message,false)}};
+const DAYS=[['Mo','Lundi'],['Tu','Mardi'],['We','Mercredi'],['Th','Jeudi'],['Fr','Vendredi'],['Sa','Samedi'],['Su','Dimanche']];
+const msg2=(e,t,ok)=>{e.textContent=t;e.className=(ok===true?'ok':ok===false?'ko':'mut')};
+function parseOsm(str){const out={},order=DAYS.map(d=>d[0]);
+ (str||'').split(';').forEach(seg=>{const m=/^\s*([A-Za-z,\-\s]+?)\s+(\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}(?:\s*,\s*\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2})*)\s*$/.exec(seg);if(!m)return;
+  const slots=m[2].split(',').map(x=>x.replace(/\s/g,'').split('-').map(t=>t.padStart(5,'0')));
+  m[1].split(',').forEach(r=>{const[a,b]=r.split('-').map(x=>x.trim()),i=order.indexOf(a),j=b?order.indexOf(b):i;if(i<0||j<0)return;for(let k=i;;k=(k+1)%7){out[order[k]]=slots;if(k===j)break}})});return out}
+function hoursWidget(box,init){const cur=parseOsm(init);
+ box.innerHTML=DAYS.map(([k,n])=>{const s=cur[k]||[],on=s.length>0;return `<div class="hd${on?'':' off'}" data-d="${k}"><label class="hdn"><input type="checkbox" ${on?'checked':''}> ${n}</label>
+  <div class="hdt"><span>Matin <input type="time" value="${s[0]?s[0][0]:'07:00'}"> à <input type="time" value="${s[0]?s[0][1]:'13:30'}"></span><span>Après-midi <input type="time" value="${s[1]?s[1][0]:''}"> à <input type="time" value="${s[1]?s[1][1]:''}"></span></div></div>`}).join('')
+  +'<button type="button" class="sec" data-cp>Copier le lundi sur tous les jours</button><p class="mut" style="margin:6px 0 0">Coche les jours d\'ouverture. L\'après-midi est facultatif : laisse-le vide si la boulangerie ne ferme pas à midi. Une journée non cochée = fermé.</p>';
+ box.querySelectorAll('.hd').forEach(d=>d.querySelector('.hdn input').onchange=e=>d.classList.toggle('off',!e.target.checked));
+ box.querySelector('[data-cp]').onclick=()=>{const rows=[...box.querySelectorAll('.hd')],src=rows[0].querySelectorAll('input[type=time]');
+  rows.forEach(d=>{d.querySelector('.hdn input').checked=true;d.classList.remove('off');d.querySelectorAll('input[type=time]').forEach((t,i)=>t.value=src[i].value)})}}
+function hoursValue(box){const segs=[];
+ for(const d of box.querySelectorAll('.hd')){if(!d.querySelector('.hdn input').checked)continue;const T=[...d.querySelectorAll('input[type=time]')].map(t=>t.value),name=DAYS.find(x=>x[0]===d.dataset.d)[1],sl=[];
+  for(const[i,j]of[[0,1],[2,3]]){const a=T[i],b=T[j];if(!a&&!b)continue;if(!a||!b)return{err:name+' : il manque une heure.'};if(b<=a)return{err:name+' : l\'heure de fermeture doit être après l\'ouverture.'};sl.push(a+'-'+b)}
+  if(!sl.length)return{err:name+' : renseigne au moins le matin.'};if(sl.length===2&&T[2]<=T[1])return{err:name+' : l\'après-midi doit commencer après le matin.'};segs.push(d.dataset.d+' '+sl.join(','))}
+ return{v:segs.join('; ')}}
+hoursWidget($('nHW'),'');
 fillSel($('nPerkS'),PERKS,PERKS[0]);bindOther($('nPerkS'),$('nPerk'));fillSel($('nRwS'),REWARDS,REWARDS[0]);bindOther($('nRwS'),$('nRw'));
 let sugT=null,sugN=0;
 const banUrl=q=>'https://api-adresse.data.gouv.fr/search/?limit=5&autocomplete=1&q='+encodeURIComponent(q);
@@ -128,7 +155,8 @@ $('nAddr').oninput=()=>{GEO=null;msg('nGeo','Choisis l\'adresse dans la liste po
   $('nSug').querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>pick(F[+li.dataset.i]))}catch(e){msg('nGeo','Recherche d\'adresse impossible : '+e.message,false)}},250)};
 document.addEventListener('click',e=>{if(!e.target.closest('.rel'))$('nSug').hidden=true});
 $('nAdd').onclick=async()=>{const name=$('nName').value.trim();if(!name)return msg('nMsg','Entre le nom.',false);if(!GEO)return msg('nMsg','Choisis d\'abord l\'adresse dans la liste qui s\'affiche quand tu tapes.',false);
- msg('nMsg','Ajout…');try{const code=await rpc('partner_add',{p_key:KEYV,p_id:slug(name),p_name:name,p_addr:$('nAddr').value.trim(),p_lat:GEO.lat,p_lng:GEO.lng,p_hours:$('nHours').value.trim(),
+ const H=hoursValue($('nHW'));if(H.err)return msg('nMsg',H.err,false);
+ msg('nMsg','Ajout…');try{const code=await rpc('partner_add',{p_key:KEYV,p_id:slug(name),p_name:name,p_addr:$('nAddr').value.trim(),p_lat:GEO.lat,p_lng:GEO.lng,p_hours:H.v,
   p_perk:val($('nPerkS'),$('nPerk')),p_loy_n:+$('nN').value||10,p_loy_reward:lc(val($('nRwS'),$('nRw'))),p_cats:[],p_test:$('nTest').checked});
   $('nMsg').className='';$('nMsg').innerHTML=`<span class="ok">Ajoutée.</span> Code du boulanger (à lui donner, il ne sera plus affiché) :<div class="code">${code}</div>Identifiant : <b>${slug(name)}</b>`;aRefresh()}catch(e){msg('nMsg',e.message,false)}};
 </script></body></html>
