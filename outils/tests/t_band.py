@@ -2,8 +2,8 @@ import json,math,re
 import xml.etree.ElementTree as ET
 from playwright.sync_api import sync_playwright
 src=open('t_dest2.py').read().split("with sync_playwright() as p:")[0]
-src=src.replace('vers 22.html','vers 38 Verre.html')
-exec(src);F='Miam ride osm - vers 38 Verre.html'
+src=src.replace('vers 22.html','vers 39 Verre.html')
+exec(src);F='Miam ride osm - vers 39 Verre.html'
 STAT=[('Rambouillet',48.6430,1.8315),('Dourdan',48.5310,2.0100),('Saint-Quentin-en-Yvelines',48.7890,2.0460),('Épernon',48.6080,1.6770),('Plaisir-Grignon',48.8100,1.9500),('Chartres',48.4476,1.4813),('Châtelet',48.8584,2.3470),('Maintenon',48.5878,1.5791),('Épernon-Sud',48.5700,1.6600)]
 QUERIES=[]
 def ovp3(route):
@@ -61,6 +61,6 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelector('#go').click()");pg.wait_for_function("S.loopG&&!document.querySelector('#go').disabled",timeout=25000);pg.wait_for_timeout(1500);st('gen1')
     pg.wait_for_timeout(1500)
     pg.evaluate("document.querySelector('#vars [data-b]').click()");pg.wait_for_timeout(1200)
-    pg.evaluate("document.querySelector('#vars').scrollIntoView()");pg.wait_for_timeout(300);pg.screenshot(path='/tmp/band2.png')
+    pg.evaluate("document.querySelector('#stop').scrollIntoView({block:'center'})");pg.wait_for_timeout(300);pg.screenshot(path='/tmp/band3.png')
     print(pg.evaluate("document.querySelector('#vars').innerHTML.slice(0,900)"))
     print(pg.evaluate("(()=>{const c=document.querySelector('#vars .card');if(!c)return 'nocard';const cs=getComputedStyle(c),n=c.querySelector('b');return [cs.backgroundColor,cs.color,getComputedStyle(n).color,c.getBoundingClientRect().height]})()"))
