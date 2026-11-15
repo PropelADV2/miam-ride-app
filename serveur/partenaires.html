@@ -20,6 +20,9 @@ button.go:disabled{opacity:.5}button.sec{margin-top:10px;padding:10px 14px;borde
 .prev{background:#fff4ec;border:1px solid #ffd9c2;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:15px}
 .code{font:700 26px ui-monospace,monospace;letter-spacing:.08em;background:#fff4ec;border:2px dashed #FF6A4D;border-radius:12px;padding:12px;text-align:center;margin:10px 0;user-select:all}
 .pill{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:#eee;margin-left:6px}.pill.off{background:#fde3e8;color:#b3261e}.pill.t{background:#fff0c2}
+.sug{list-style:none;margin:4px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.sug li{padding:10px 12px;cursor:pointer;border-top:1px solid #eee;font-size:15px}.sug li:first-child{border-top:0}.sug li:hover,.sug li.on{background:#fff4ec}.sug small{color:var(--mut)}
+.rel{position:relative}
 [hidden]{display:none!important}
 </style></head><body><main>
 <h1>Partenaires Miam Ride</h1>
@@ -54,13 +57,13 @@ button.go:disabled{opacity:.5}button.sec{margin-top:10px;padding:10px 14px;borde
  <div class="box" id="aNew" hidden>
   <h2>Ajouter une boulangerie partenaire</h2>
   <label for="nName">Nom</label><input id="nName" placeholder="Aux Plaisirs Gourmands">
-  <label for="nAddr">Adresse</label><div class="row"><input id="nAddr" placeholder="7 rue Raymond Berrurier, 78320 Le Mesnil-Saint-Denis"><button class="sec" style="flex:none;margin:0" id="nFind" type="button">Chercher</button></div>
-  <p class="mut" id="nGeo">Clique sur « Chercher » pour placer la boulangerie sur la carte.</p>
+  <label for="nAddr">Adresse</label><div class="rel"><input id="nAddr" placeholder="Commence à taper : 7 rue Raymond Berrurier…" autocomplete="off"><ul class="sug" id="nSug" hidden></ul></div>
+  <p class="mut" id="nGeo">Tape l'adresse puis choisis-la dans la liste pour placer la boulangerie sur la carte.</p>
   <div class="row"><div><label for="nPerkS">Avantage</label><select id="nPerkS"></select></div><div><label for="nN">Passages</label><input id="nN" type="number" min="3" max="20" value="10"></div></div>
   <input id="nPerk" hidden maxlength="60" placeholder="Avantage libre" style="margin-top:8px">
   <label for="nRwS">Récompense</label><select id="nRwS"></select><input id="nRw" hidden maxlength="60" placeholder="Récompense libre" style="margin-top:8px">
   <label for="nHours">Horaires (format OpenStreetMap, facultatif)</label><input id="nHours" placeholder="Mo,Tu,Fr 06:30-13:30,15:30-20:00; We off; Sa,Su 07:00-13:30">
-  <label class="chk" style="margin-top:12px"><input type="checkbox" id="nTest"> Offre de test (le commerçant n'a pas encore accepté)</label>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:500"><input type="checkbox" id="nTest" style="width:auto"> Offre de test (le commerçant n'a pas encore accepté)</label>
   <button class="go" id="nAdd" type="button">Ajouter</button><p id="nMsg"></p>
  </div>
 </section>
@@ -116,11 +119,15 @@ async function aRefresh(){const rows=await rpc('partner_admin_list',{p_key:KEYV}
   aRefresh()}catch(e){msg('aMsg',e.message,false)}})}
 $('aLoad').onclick=async()=>{KEYV=$('aKey').value;msg('aMsg','Chargement…');try{await aRefresh();msg('aMsg','')}catch(e){msg('aMsg',e.message,false)}};
 fillSel($('nPerkS'),PERKS,PERKS[0]);bindOther($('nPerkS'),$('nPerk'));fillSel($('nRwS'),REWARDS,REWARDS[0]);bindOther($('nRwS'),$('nRw'));
-$('nFind').onclick=async()=>{msg('nGeo','Recherche…');GEO=null;try{
- const r=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent($('nAddr').value)),j=await r.json(),f=j.features&&j.features[0];
- if(!f)return msg('nGeo','Adresse introuvable. Vérifie l\'orthographe.',false);
- GEO={lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};msg('nGeo','Trouvée : '+f.properties.label+' ('+GEO.lat.toFixed(5)+', '+GEO.lng.toFixed(5)+')',true)}catch(e){msg('nGeo','Recherche impossible : '+e.message,false)}};
-$('nAdd').onclick=async()=>{const name=$('nName').value.trim();if(!name)return msg('nMsg','Entre le nom.',false);if(!GEO)return msg('nMsg','Clique d\'abord sur « Chercher » pour placer l\'adresse.',false);
+let sugT=null,sugN=0;
+const banUrl=q=>'https://api-adresse.data.gouv.fr/search/?limit=5&autocomplete=1&q='+encodeURIComponent(q);
+function pick(f){$('nAddr').value=f.properties.label;GEO={lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};$('nSug').hidden=true;msg('nGeo','Adresse placée sur la carte ('+GEO.lat.toFixed(5)+', '+GEO.lng.toFixed(5)+').',true)}
+$('nAddr').oninput=()=>{GEO=null;msg('nGeo','Choisis l\'adresse dans la liste pour la placer sur la carte.');clearTimeout(sugT);const q=$('nAddr').value.trim();if(q.length<3){$('nSug').hidden=true;return}
+ const n=++sugN;sugT=setTimeout(async()=>{try{const r=await fetch(banUrl(q)),j=await r.json();if(n!==sugN)return;const F=j.features||[];
+  $('nSug').innerHTML=F.map((f,i)=>`<li data-i="${i}">${f.properties.name}<br><small>${f.properties.postcode||''} ${f.properties.city||''}</small></li>`).join('')||'<li>Aucune adresse trouvée</li>';$('nSug').hidden=false;
+  $('nSug').querySelectorAll('li[data-i]').forEach(li=>li.onclick=()=>pick(F[+li.dataset.i]))}catch(e){msg('nGeo','Recherche d\'adresse impossible : '+e.message,false)}},250)};
+document.addEventListener('click',e=>{if(!e.target.closest('.rel'))$('nSug').hidden=true});
+$('nAdd').onclick=async()=>{const name=$('nName').value.trim();if(!name)return msg('nMsg','Entre le nom.',false);if(!GEO)return msg('nMsg','Choisis d\'abord l\'adresse dans la liste qui s\'affiche quand tu tapes.',false);
  msg('nMsg','Ajout…');try{const code=await rpc('partner_add',{p_key:KEYV,p_id:slug(name),p_name:name,p_addr:$('nAddr').value.trim(),p_lat:GEO.lat,p_lng:GEO.lng,p_hours:$('nHours').value.trim(),
   p_perk:val($('nPerkS'),$('nPerk')),p_loy_n:+$('nN').value||10,p_loy_reward:lc(val($('nRwS'),$('nRw'))),p_cats:[],p_test:$('nTest').checked});
   $('nMsg').className='';$('nMsg').innerHTML=`<span class="ok">Ajoutée.</span> Code du boulanger (à lui donner, il ne sera plus affiché) :<div class="code">${code}</div>Identifiant : <b>${slug(name)}</b>`;aRefresh()}catch(e){msg('nMsg',e.message,false)}};
