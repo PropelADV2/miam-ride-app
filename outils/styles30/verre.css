@@ -41,3 +41,7 @@ html[data-style="verre"] .pgs>h1,html[data-style="verre"] .ovh h2,html[data-styl
 html[data-style="verre"] .ov,html[data-style="verre"] .pg{background:linear-gradient(180deg,#FFE9DD 0,#EEF0F6 320px,#E6ECF7 100%)}
 html[data-style="verre"] .search input:focus-visible{outline:none}
 html[data-style="verre"] .search:focus-within{box-shadow:0 10px 30px rgba(255,106,77,.28)}
+/* sélection : fond verre clair => texte foncé + liseré dégradé (sinon texte blanc sur blanc) */
+html[data-style="verre"] .card[aria-pressed="true"],html[data-style="verre"] .opt[aria-pressed="true"]{color:var(--ink);background:linear-gradient(rgba(255,255,255,.92),rgba(255,255,255,.92)) padding-box,linear-gradient(120deg,#FFB03A,#FF6A4D 50%,#E8407A) border-box;border:2px solid transparent}
+html[data-style="verre"] .card[aria-pressed="true"] .ci b,html[data-style="verre"] .opt[aria-pressed="true"] b{color:var(--ink)}
+html[data-style="verre"] .card[aria-pressed="true"] .meta,html[data-style="verre"] .opt[aria-pressed="true"] small{color:var(--muted)}
