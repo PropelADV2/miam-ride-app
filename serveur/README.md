@@ -52,3 +52,12 @@ va chercher les lieux sur Overpass (le navigateur, lui, est accepté) et les env
 2. Ouvrir `charger-boulangeries.html` (double-clic), entrer le mot de passe, cliquer sur « Charger ». Laisser l'onglet ouvert (10 à 20 min).
 3. Relancer au besoin : les lieux déjà chargés restent (mise à jour par identifiant).
 La fonction `sync-places` n'est plus nécessaire.
+
+## Partenaires (avantage + fidélité) : `sql/partenaires.sql` et `partenaires.html`
+Une seule source de vérité : la table `partners`. L'appli des cyclistes la lit (vue `partners_public`, sans le code) et le boulanger la modifie depuis son espace.
+- **Mise en place (une fois)** : SQL Editor › coller `sql/partenaires.sql` › Run (après `places.sql` et `import-places.sql`).
+- **Ajouter une boulangerie** (toi) : ouvrir `partenaires.html` › onglet Administrateur › mot de passe de `import-places.sql` › formulaire « Ajouter ». La page affiche un code à donner au boulanger (une seule fois ; « Nouveau code » en génère un autre).
+- **Modifier l'avantage, la fidélité, les spécialités** (le boulanger) : `partenaires.html` › Espace boulanger › identifiant + code. Il ne peut modifier ni son nom, ni son adresse, ni son statut.
+- **Côté appli** : relecture toutes les 5 minutes ; copie locale si la base est injoignable ; liste de secours intégrée (Aux Plaisirs Gourmands) tant que la table n'existe pas.
+- **Sécurité (version test)** : la table est fermée au public ; tout passe par des fonctions qui vérifient le code (boulanger) ou le mot de passe (administrateur). À remplacer par de vrais comptes (Supabase Auth) avant la bêta.
+- **Pas encore relié** : le scan du QR et le décompte des passages (maquette de l'espace boulangerie), la pastille « partenaire » de l'onglet Carte.

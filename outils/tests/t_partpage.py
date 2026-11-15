@@ -1,0 +1,42 @@
+import json
+from playwright.sync_api import sync_playwright
+DB={'aux':{'id':'aux','name':'Aux Plaisirs Gourmands','addr':'7 rue','perk':'Un croissant offert','loy_n':10,'loy_reward':'un croissant offert','cats':['Flan'],'active':True,'test':True,'code':'abcd1234','lat':1,'lng':1,'hours':None}}
+LOG=[]
+def rpc(route):
+    h={'access-control-allow-origin':'*','access-control-allow-headers':'*','content-type':'application/json'}
+    if route.request.method=='OPTIONS': return route.fulfill(status=204,headers={**h,'access-control-allow-methods':'*'})
+    n=route.request.url.split('/rpc/')[1];b=json.loads(route.request.post_data);LOG.append((n,b))
+    def err(m): route.fulfill(status=400,headers=h,body=json.dumps({'message':m}))
+    if n=='partner_get':
+        p=DB.get(b['p_id'])
+        if not p or p['code']!=b['p_code']: return err('code_refuse')
+        return route.fulfill(headers=h,body=json.dumps([p]))
+    if n=='partner_set':
+        p=DB.get(b['p_id'])
+        if not p or p['code']!=b['p_code']: return err('code_refuse')
+        p.update(perk=b['p_perk'],loy_n=b['p_loy_n'],loy_reward=b['p_loy_reward'],cats=b['p_cats']);return route.fulfill(headers=h,body='null')
+    if b.get('p_key')!='K': return err('cle_refusee')
+    if n=='partner_admin_list': return route.fulfill(headers=h,body=json.dumps(list(DB.values())))
+    if n=='partner_add':
+        if b['p_id'] in DB: return err('existe_deja')
+        DB[b['p_id']]=dict(id=b['p_id'],name=b['p_name'],addr=b['p_addr'],perk=b['p_perk'],loy_n=b['p_loy_n'],loy_reward=b['p_loy_reward'],cats=[],active=True,test=b['p_test'],code='11223344',lat=b['p_lat'],lng=b['p_lng']);return route.fulfill(headers=h,body='"11223344"')
+    if n=='partner_admin_update': DB[b['p_id']].update(b['p_patch']);return route.fulfill(headers=h,body='null')
+    if n=='partner_reset_code': return route.fulfill(headers=h,body='"zzzz9999"')
+with sync_playwright() as p:
+    br=p.chromium.launch(args=['--no-sandbox']);pg=br.new_context(viewport={'width':400,'height':900}).new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.route('**/rest/v1/rpc/**',rpc)
+    pg.route('**/api-adresse.data.gouv.fr/**',lambda r:r.fulfill(headers={'access-control-allow-origin':'*','content-type':'application/json'},body=json.dumps({'features':[{'geometry':{'coordinates':[1.95,48.74]},'properties':{'label':'7 Rue Raymond Berrurier 78320 Le Mesnil-Saint-Denis'}}]})))
+    pg.goto('file:///home/claude/miam-ride/serveur/partenaires.html')
+    pg.fill('#bId','aux');pg.fill('#bCode','mauvais');pg.click('#bGo');pg.wait_for_timeout(300);print('bad login:',pg.inner_text('#bMsg'))
+    pg.fill('#bCode','abcd1234');pg.click('#bGo');pg.wait_for_timeout(300);print('form:',pg.inner_text('#bName'),'|',pg.input_value('#bPerkS'),'|',pg.input_value('#bN'),'|',pg.input_value('#bRwS'))
+    pg.select_option('#bPerkS','Un café offert');pg.fill('#bN','8');pg.select_option('#bRwS','__o');pg.fill('#bRw','Une boisson chaude + viennoiserie');pg.check('#bCats input[value="Tarte"]');print('prev:',pg.inner_text('#bPrev').replace('\n',' / '))
+    pg.click('#bSave');pg.wait_for_timeout(300);print('saved:',pg.inner_text('#bMsg2'),'| DB:',DB['aux']['perk'],DB['aux']['loy_n'],DB['aux']['loy_reward'],DB['aux']['cats'])
+    pg.screenshot(path='/tmp/pp1.png',full_page=True)
+    pg.click('#tA');pg.fill('#aKey','faux');pg.click('#aLoad');pg.wait_for_timeout(300);print('admin bad:',pg.inner_text('#aMsg'))
+    pg.fill('#aKey','K');pg.click('#aLoad');pg.wait_for_timeout(400);print('list:',pg.inner_text('#aList').replace('\n',' / ')[:160])
+    pg.fill('#nName','Boulangerie Test');pg.click('#nAdd');pg.wait_for_timeout(200);print('no geo:',pg.inner_text('#nMsg'))
+    pg.fill('#nAddr','7 Rue Raymond Berrurier');pg.click('#nFind');pg.wait_for_timeout(300);print('geo:',pg.inner_text('#nGeo'))
+    pg.click('#nAdd');pg.wait_for_timeout(500);print('added:',pg.inner_text('#nMsg').replace('\n',' '),'| keys',list(DB))
+    pg.click('[data-id="aux"] [data-a="tog"]');pg.wait_for_timeout(400);print('désactivé:',DB['aux']['active'])
+    pg.click('[data-id="aux"] [data-a="code"]');pg.wait_for_timeout(300);print('nouveau code:',pg.inner_text('[data-id="aux"] .code'))
+    pg.screenshot(path='/tmp/pp2.png',full_page=True);print('ERRS',errs)

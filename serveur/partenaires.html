@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miam Ride – Partenaires</title>
+<style>
+:root{--ink:#1b1b24;--mut:#5b5b6b;--line:#d9d9e4;--bg:#f4f5fa;--grad:linear-gradient(120deg,#FFB03A,#FF6A4D 50%,#E8407A)}
+*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,Arial,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
+main{max-width:680px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:0 0 8px}p.s{color:var(--mut);margin:0 0 16px}
+.tabs{display:flex;gap:8px;margin:0 0 16px}.tabs button{flex:1;margin:0;padding:12px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;font:700 15px system-ui;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.box{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+label{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+button.go{margin-top:14px;padding:13px 20px;border:0;border-radius:12px;background:var(--grad);color:#fff;font:700 16px system-ui;cursor:pointer}
+button.go:disabled{opacity:.5}button.sec{margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font:600 14px system-ui;cursor:pointer}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px}.chk label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500}.chk input{width:auto}
+.ok{color:#1b7f3b;font-weight:700}.ko{color:#b3261e;font-weight:700}.mut{color:var(--mut);font-size:13px}
+.prev{background:#fff4ec;border:1px solid #ffd9c2;border-radius:12px;padding:10px 12px;margin-top:12px;font-size:15px}
+.code{font:700 26px ui-monospace,monospace;letter-spacing:.08em;background:#fff4ec;border:2px dashed #FF6A4D;border-radius:12px;padding:12px;text-align:center;margin:10px 0;user-select:all}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:#eee;margin-left:6px}.pill.off{background:#fde3e8;color:#b3261e}.pill.t{background:#fff0c2}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Partenaires Miam Ride</h1>
+<p class="s">Ce que tu changes ici apparaît dans l'appli des cyclistes en moins de 5 minutes.</p>
+<div class="tabs"><button type="button" id="tB" aria-pressed="true">Espace boulanger</button><button type="button" id="tA" aria-pressed="false">Administrateur</button></div>
+
+<section id="pB">
+ <div class="box" id="bLogin">
+  <h2>Connexion</h2>
+  <label for="bId">Identifiant de la boulangerie</label><input id="bId" placeholder="ex. aux-plaisirs-gourmands" autocapitalize="off" autocomplete="off">
+  <label for="bCode">Code (donné par Miam Ride)</label><input id="bCode" placeholder="8 caractères" autocapitalize="off" autocomplete="off">
+  <button class="go" id="bGo" type="button">Ouvrir ma fiche</button><p id="bMsg" class="mut"></p>
+ </div>
+ <div class="box" id="bForm" hidden>
+  <h2 id="bName"></h2><p class="mut" id="bAddr"></p>
+  <label for="bPerk">Avantage à chaque passage</label>
+  <select id="bPerkS"></select><input id="bPerk" maxlength="60" placeholder="Ex. : café offert dès 2 achats" hidden style="margin-top:8px">
+  <div class="row"><div><label for="bN">Passages pour la récompense</label><input id="bN" type="number" min="3" max="20"></div>
+  <div><label for="bRwS">Récompense</label><select id="bRwS"></select></div></div>
+  <input id="bRw" maxlength="60" placeholder="Ex. : une boisson chaude offerte" hidden style="margin-top:8px">
+  <label>Tes spécialités</label><div class="chk" id="bCats"></div>
+  <div class="prev"><b>Ce que verront les cyclistes</b><br><span id="bPrev"></span></div>
+  <button class="go" id="bSave" type="button">Enregistrer</button> <button class="sec" id="bOut" type="button">Quitter</button><p id="bMsg2"></p>
+ </div>
+</section>
+
+<section id="pA" hidden>
+ <div class="box"><h2>Mot de passe administrateur</h2>
+  <input id="aKey" type="password" placeholder="le mot de passe choisi dans import-places.sql" autocomplete="off">
+  <button class="go" id="aLoad" type="button">Afficher les partenaires</button><p id="aMsg" class="mut"></p></div>
+ <div id="aList"></div>
+ <div class="box" id="aNew" hidden>
+  <h2>Ajouter une boulangerie partenaire</h2>
+  <label for="nName">Nom</label><input id="nName" placeholder="Aux Plaisirs Gourmands">
+  <label for="nAddr">Adresse</label><div class="row"><input id="nAddr" placeholder="7 rue Raymond Berrurier, 78320 Le Mesnil-Saint-Denis"><button class="sec" style="flex:none;margin:0" id="nFind" type="button">Chercher</button></div>
+  <p class="mut" id="nGeo">Clique sur « Chercher » pour placer la boulangerie sur la carte.</p>
+  <div class="row"><div><label for="nPerkS">Avantage</label><select id="nPerkS"></select></div><div><label for="nN">Passages</label><input id="nN" type="number" min="3" max="20" value="10"></div></div>
+  <input id="nPerk" hidden maxlength="60" placeholder="Avantage libre" style="margin-top:8px">
+  <label for="nRwS">Récompense</label><select id="nRwS"></select><input id="nRw" hidden maxlength="60" placeholder="Récompense libre" style="margin-top:8px">
+  <label for="nHours">Horaires (format OpenStreetMap, facultatif)</label><input id="nHours" placeholder="Mo,Tu,Fr 06:30-13:30,15:30-20:00; We off; Sa,Su 07:00-13:30">
+  <label class="chk" style="margin-top:12px"><input type="checkbox" id="nTest"> Offre de test (le commerçant n'a pas encore accepté)</label>
+  <button class="go" id="nAdd" type="button">Ajouter</button><p id="nMsg"></p>
+ </div>
+</section>
+</main>
+<script>
+const URL_='https://fnhattfiiragkpgdiqdu.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZuaGF0dGZpaXJhZ2twZ2RpcWR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxNzQzODgsImV4cCI6MjEwOTc1MDM4OH0.1gkEv8VK24CyWFG0kpAXIGf6ANx0thigAzFB2ST1uUY';
+const PERKS=['Un croissant offert','Une viennoiserie offerte','Un café offert','-5 % sur la pause','-10 % sur la pause','-15 % sur la pause'],
+ REWARDS=['Une viennoiserie offerte','Un croissant offert','Un café offert','Une boisson chaude offerte','-20 % sur la pause'],
+ CATS=['Flan','Croissant','Pain au chocolat','Éclair','Tarte','Baguette tradition','Sandwich','Mille-feuille','Chausson aux pommes','Macaron','Religieuse','Paris-Brest'];
+const $=id=>document.getElementById(id);
+const msg=(id,t,ok)=>{const e=$(id);e.textContent=t;e.className=ok===true?'ok':ok===false?'ko':'mut'};
+const ERR={cle_refusee:'Mot de passe administrateur incorrect.',code_refuse:'Identifiant ou code incorrect.',existe_deja:'Cet identifiant existe déjà.',inconnu:'Partenaire introuvable.',passages_3_a_20:'Le nombre de passages doit être entre 3 et 20.'};
+async function rpc(name,body){const r=await fetch(URL_+'/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY,Authorization:'Bearer '+KEY},body:JSON.stringify(body)});
+ const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(_){}
+ if(!r.ok){const m=(j&&j.message)||t;throw new Error(ERR[m]||(r.status===404?'La base n\'est pas prête : colle d\'abord sql/partenaires.sql dans Supabase.':r.status+' '+m))}return j}
+const slug=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const lc=s=>s?s.charAt(0).toLowerCase()+s.slice(1):s;
+function fillSel(sel,list,cur){sel.innerHTML=list.map(x=>`<option>${x}</option>`).join('')+'<option value="__o">Autre…</option>';
+ if(cur&&!list.includes(cur)&&list.map(lc).includes(lc(cur))){cur=list.find(x=>lc(x)===lc(cur))}
+ if(cur&&list.includes(cur))sel.value=cur;else if(cur){sel.value='__o'}}
+function bindOther(sel,inp,cur){const f=()=>{inp.hidden=sel.value!=='__o'};sel.onchange=f;f();if(cur&&sel.value==='__o')inp.value=cur}
+const val=(sel,inp)=>sel.value==='__o'?inp.value.trim():sel.value;
+$('tB').onclick=()=>tab('B');$('tA').onclick=()=>tab('A');
+function tab(k){$('pB').hidden=k!=='B';$('pA').hidden=k!=='A';$('tB').setAttribute('aria-pressed',k==='B');$('tA').setAttribute('aria-pressed',k==='A')}
+
+/* ---------- espace boulanger ---------- */
+let CUR=null;
+function prev(){const p=val($('bPerkS'),$('bPerk')),r=lc(val($('bRwS'),$('bRw'))),n=+$('bN').value||10;
+ $('bPrev').innerHTML=`🎁 <b>${p||'—'}</b><br>Fidélité : ${n} passages, puis ${r||'—'}`}
+$('bGo').onclick=async()=>{msg('bMsg','Connexion…');try{
+ const id=$('bId').value.trim().toLowerCase(),code=$('bCode').value.trim().toLowerCase();const r=(await rpc('partner_get',{p_id:id,p_code:code}))[0];
+ CUR={id,code};$('bLogin').hidden=true;$('bForm').hidden=false;$('bName').textContent=r.name;$('bAddr').textContent=r.addr||'';
+ fillSel($('bPerkS'),PERKS,r.perk);bindOther($('bPerkS'),$('bPerk'),r.perk);fillSel($('bRwS'),REWARDS,r.loy_reward);bindOther($('bRwS'),$('bRw'),r.loy_reward);
+ $('bN').value=r.loy_n;$('bCats').innerHTML=CATS.map(c=>`<label><input type="checkbox" value="${c}" ${(r.cats||[]).includes(c)?'checked':''}>${c}</label>`).join('');
+ ['bPerkS','bPerk','bRwS','bRw','bN'].forEach(i=>$(i).oninput=prev);$('bPerkS').onchange=()=>{$('bPerk').hidden=$('bPerkS').value!=='__o';prev()};$('bRwS').onchange=()=>{$('bRw').hidden=$('bRwS').value!=='__o';prev()};prev();msg('bMsg','')
+}catch(e){msg('bMsg',e.message,false)}};
+$('bSave').onclick=async()=>{msg('bMsg2','Enregistrement…');try{
+ const cats=[...document.querySelectorAll('#bCats input:checked')].map(x=>x.value);
+ await rpc('partner_set',{p_id:CUR.id,p_code:CUR.code,p_perk:val($('bPerkS'),$('bPerk')),p_loy_n:+$('bN').value,p_loy_reward:lc(val($('bRwS'),$('bRw'))),p_cats:cats});
+ msg('bMsg2','Enregistré. Les cyclistes verront le changement dans quelques minutes.',true)}catch(e){msg('bMsg2',e.message,false)}};
+$('bOut').onclick=()=>{CUR=null;$('bForm').hidden=true;$('bLogin').hidden=false;$('bCode').value=''};
+
+/* ---------- administrateur ---------- */
+let KEYV='',GEO=null;
+function listHtml(rows){return rows.map(p=>`<div class="box" data-id="${p.id}"><h2>${p.name}${p.test?'<span class="pill t">test</span>':''}${p.active?'':'<span class="pill off">désactivée</span>'}</h2><p class="mut">${p.addr||''} · id : ${p.id}</p>
+ <p style="margin:6px 0">🎁 ${p.perk||'—'}<br>Fidélité : ${p.loy_n} passages, puis ${p.loy_reward||'—'}</p>
+ <button class="sec" data-a="tog">${p.active?'Désactiver':'Réactiver'}</button> <button class="sec" data-a="test">${p.test?'Retirer « offre de test »':'Marquer « offre de test »'}</button> <button class="sec" data-a="code">Nouveau code</button><div class="code" hidden></div></div>`).join('')||'<p class="mut">Aucun partenaire pour l\'instant.</p>'}
+async function aRefresh(){const rows=await rpc('partner_admin_list',{p_key:KEYV});$('aList').innerHTML=listHtml(rows);$('aNew').hidden=false;
+ $('aList').querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const box=b.closest('[data-id]'),id=box.dataset.id,p=rows.find(x=>x.id===id);try{
+  if(b.dataset.a==='tog')await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{active:!p.active}});
+  else if(b.dataset.a==='test')await rpc('partner_admin_update',{p_key:KEYV,p_id:id,p_patch:{test:!p.test}});
+  else{const c=await rpc('partner_reset_code',{p_key:KEYV,p_id:id});const d=box.querySelector('.code');d.hidden=false;d.textContent=c;return}
+  aRefresh()}catch(e){msg('aMsg',e.message,false)}})}
+$('aLoad').onclick=async()=>{KEYV=$('aKey').value;msg('aMsg','Chargement…');try{await aRefresh();msg('aMsg','')}catch(e){msg('aMsg',e.message,false)}};
+fillSel($('nPerkS'),PERKS,PERKS[0]);bindOther($('nPerkS'),$('nPerk'));fillSel($('nRwS'),REWARDS,REWARDS[0]);bindOther($('nRwS'),$('nRw'));
+$('nFind').onclick=async()=>{msg('nGeo','Recherche…');GEO=null;try{
+ const r=await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent($('nAddr').value)),j=await r.json(),f=j.features&&j.features[0];
+ if(!f)return msg('nGeo','Adresse introuvable. Vérifie l\'orthographe.',false);
+ GEO={lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0]};msg('nGeo','Trouvée : '+f.properties.label+' ('+GEO.lat.toFixed(5)+', '+GEO.lng.toFixed(5)+')',true)}catch(e){msg('nGeo','Recherche impossible : '+e.message,false)}};
+$('nAdd').onclick=async()=>{const name=$('nName').value.trim();if(!name)return msg('nMsg','Entre le nom.',false);if(!GEO)return msg('nMsg','Clique d\'abord sur « Chercher » pour placer l\'adresse.',false);
+ msg('nMsg','Ajout…');try{const code=await rpc('partner_add',{p_key:KEYV,p_id:slug(name),p_name:name,p_addr:$('nAddr').value.trim(),p_lat:GEO.lat,p_lng:GEO.lng,p_hours:$('nHours').value.trim(),
+  p_perk:val($('nPerkS'),$('nPerk')),p_loy_n:+$('nN').value||10,p_loy_reward:lc(val($('nRwS'),$('nRw'))),p_cats:[],p_test:$('nTest').checked});
+  $('nMsg').className='';$('nMsg').innerHTML=`<span class="ok">Ajoutée.</span> Code du boulanger (à lui donner, il ne sera plus affiché) :<div class="code">${code}</div>Identifiant : <b>${slug(name)}</b>`;aRefresh()}catch(e){msg('nMsg',e.message,false)}};
+</script></body></html>
