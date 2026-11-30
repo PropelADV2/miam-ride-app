@@ -1,5 +1,5 @@
 from playwright.sync_api import sync_playwright
-F='/mnt/user-data/outputs/Miam ride osm - vers 63 Verre.html'
+F='/mnt/user-data/outputs/Miam ride osm - vers 64 Verre.html'
 with sync_playwright() as p:
     b=p.chromium.launch();pg=b.new_page(viewport={'width':390,'height':844},device_scale_factor=2)
     errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
