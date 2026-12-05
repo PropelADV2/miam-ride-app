@@ -76,3 +76,8 @@
 
 ## Mise à jour du suivi
 Le projet de règles `regles-securite-communaute.md` décrit un compte Jeune complet (profil privé, zone de 1 km, pas de messagerie, etc.). Il a été **volontairement allégé** en vers 61 à la demande du fondateur (« ça reste du vélo »). Ce qui est conservé : date de naissance, sorties avec adulte vérifié, bouton « Je ne me sens pas à l'aise ». À re-décider avec l'avocat quelles protections sont obligatoires.
+
+## 8. Guidage GPS et mode hors ligne (ajouté le 6 décembre 2026)
+- **Q27. Responsabilité du guidage.** L'application indique « tourne à gauche » et affiche un tracé calculé sur des données OpenStreetMap. Quelle mention (CGU, écran de démarrage du guidage) pour dire que le cycliste reste responsable du code de la route et de sa sécurité, et que le tracé peut contenir des erreurs ou des passages dangereux ? Que dit la loi sur l'utilisation d'un téléphone au guidon (support, annonces vocales) ?
+- **Q28. Position en continu.** Le guidage lit la position GPS pendant la sortie, **uniquement sur l'appareil** pour l'instant. Si elle est envoyée plus tard à un serveur (suivi, contact de confiance, enregistrement des sorties), base légale, consentement et durée de conservation (voir aussi Q16).
+- **Q29. Données stockées sur l'appareil.** Les tracés « hors ligne » sont gardés dans le téléphone. Information à donner et possibilité de les supprimer (c'est déjà possible dans l'application).
